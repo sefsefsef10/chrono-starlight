@@ -45,32 +45,32 @@ export const foes: GameContent['foes'] = {
       strike('flutter', 'Hot Wings', 'solar', 0.85, 'Left wing, then right!', [850, 1560]),
     ]),
   brasshound: foe('brasshound', 'Brasshound', 'Will fetch any stick, including the hands off a clock. Bad dog. Very clever dog.', 4, 1,
-    stats(144, 0, 21, 9, 14, 7, 16), 35, 24, 'bomb', ['verdant', 'astral'], ['gear'], [
+    stats(165, 0, 22, 9, 15, 7, 18), 35, 24, 'bomb', ['verdant', 'astral'], ['gear'], [
       strike('pounce', 'Fetch', 'gear', 1.35, 'Tail winds up!', [970]),
       strike('houndBite', 'Catch & Release', 'gear', 0.9, 'Jaws snap twice!', [1070, 1450]),
     ]),
   tickingKnight: foe('tickingKnight', 'Ticking Knight', 'Its oath expired six centuries ago. Still waits for someone to dismiss it.', 6, 1.18,
-    stats(205, 0, 29, 15, 22, 10, 13), 50, 38, 'revive', ['astral', 'verdant'], ['gear', 'solar'], [
+    stats(300, 0, 32, 15, 25, 10, 17), 50, 38, 'revive', ['astral', 'verdant'], ['gear', 'solar'], [
       strike('salute', 'Royal Salute', 'gear', 1.45, 'Visor down!', [1240], false, 'guardDown'),
       strike('march', 'Drill March', 'gear', 0.8, 'Quick, quick, slow!', [910, 1310, 2030]),
     ]),
   shardling: foe('shardling', 'Shardling', 'Each splinter remembers being a whole window. Every one has a different view.', 5, 0.9,
-    stats(132, 0, 18, 10, 26, 14, 13), 35, 28, 'ether', ['solar', 'gear'], ['astral'], [
+    stats(190, 0, 21, 10, 29, 14, 17), 35, 28, 'ether', ['solar', 'gear'], ['astral'], [
       strike('glint', 'Glint', 'astral', 1.3, 'A bright point forms!', [1020]),
       strike('fracture', 'Fracture', 'astral', 0.95, 'Glass rains on all!', [1390], true),
     ]),
   starEel: foe('starEel', 'Star Eel', 'Swims upstream through the Milky Way to spawn in the village well.', 7, 1.1,
-    stats(190, 0, 25, 10, 31, 14, 18), 50, 41, 'tonic', ['gear', 'verdant'], ['astral'], [
+    stats(265, 0, 28, 10, 34, 14, 21), 50, 41, 'tonic', ['gear', 'verdant'], ['astral'], [
       strike('sparkFin', 'Spark Fin', 'astral', 0.86, 'Two little shocks!', [840, 1190]),
       strike('undertow', 'Undertow', 'astral', 1.1, 'The tide pulls everyone!', [1420], true, 'slow', 2),
     ]),
   hourWraith: foe('hourWraith', 'Hour Wraith', 'One of the hours Kronovore spat out. Still smells faintly of supper.', 8, 1.15,
-    stats(240, 0, 26, 13, 34, 17, 15), 60, 52, 'revive', ['solar', 'verdant'], ['astral'], [
+    stats(350, 0, 30, 13, 38, 17, 19), 60, 52, 'revive', ['solar', 'verdant'], ['astral'], [
       strike('borrow', 'Borrowed Breath', 'astral', 1.45, 'Hold your breath!', [1380], false, 'slow'),
       strike('supper', 'Dinner Bell', 'astral', 0.83, 'One... then two fast!', [860, 1640, 2000]),
     ]),
   cinderhorn: foe('cinderhorn', 'Cinderhorn', 'Rust-Warden of the Terrace. Guarded the mill until the wind changed and took the smell of bread away.', 5, 1.65,
-    stats(945, 0, 31, 14, 26, 11, 15), 150, 155, 'fireproof', ['verdant', 'astral'], ['solar'], [
+    stats(1550, 0, 33, 14, 28, 11, 21), 150, 155, 'fireproof', ['verdant', 'astral'], ['solar'], [
       strike('horn', 'Furnace Horn', 'gear', 1.5, 'Horn scrapes the ground!', [1250]),
       strike('bellows', 'Bellows', 'solar', 1.1, 'Hot wind hits all!', [1500], true, 'burn', 2),
       strike('stampede', 'Stampede', 'gear', 1.06, 'Two hooves, then horn!', [880, 1320, 2050]),
@@ -80,7 +80,7 @@ export const foes: GameContent['foes'] = {
       { atHpPct: 0.48, name: 'Red Heat', line: 'I can still smell the bread!', skills: ['stampede', 'slag', 'horn'] },
     ]),
   aethelgard: foe('aethelgard', 'Aethelgard', 'First keeper of the falls. Each drop was a name once. The keeper still knows them all.', 10, 1.65,
-    stats(2500, 0, 48, 23, 45, 22, 20), 220, 360, 'lastLeaf', ['solar', 'gear'], ['verdant'], [
+    stats(4600, 0, 50, 23, 47, 22, 27), 220, 360, 'lastLeaf', ['solar', 'gear'], ['verdant'], [
       strike('dew', 'Dewpoint', 'verdant', 1.5, 'A single drop hangs!', [1480], false, 'slow'),
       strike('lilt', 'Skipping Stones', 'none', 1.08, 'Three even skips!', [900, 1380, 1860]),
       strike('deluge', 'Deluge', 'verdant', 1.08, 'Two swells hit all!', [1060, 1820], true),
@@ -93,7 +93,7 @@ export const foes: GameContent['foes'] = {
     ]),
   kronovore: {
     ...foe('kronovore', 'Kronovore', 'Sovereign of Stopped Time. Began with the last minute of a good day. Could never bear to let it end.', 9, 1.85,
-      stats(2250, 0, 42, 19, 42, 17, 18), 640, 500, '', ['solar', 'verdant'], ['gear'], [
+      stats(4900, 0, 46, 19, 46, 17, 28), 640, 500, '', ['solar', 'verdant'], ['gear'], [
         strike('bite', 'Minute Hand', 'gear', 1.55, 'The hand points at you!', [1080]),
         strike('night', 'Fixed Stars', 'astral', 0.94, 'Two stars fall on all!', [1060, 1720], true),
         strike('yesterday', 'Yesterday', 'verdant', 1.02, 'Double tap, then wait!', [960, 1330, 2180], false, 'slow'),
@@ -101,9 +101,9 @@ export const foes: GameContent['foes'] = {
         strike('chimes', 'Last Chimes', 'solar', 0.96, 'Three tolls for all!', [1050, 1600, 2150], true),
         strike('swallow', 'Devour Dawn', 'gear', 1.13, 'Two bites. Two more!', [930, 1290, 2020, 2380]),
       ], [
-        { atHpPct: 1, name: 'Endless Night', line: 'Just one more minute.', skills: ['bite', 'night'], era: 'e2300', shield: 0.48, weakenedShield: 0.1 },
-        { atHpPct: 0.68, name: 'First Hunger', line: 'You grew a bridge. I ate the years it took.', skills: ['yesterday', 'roots', 'bite'], era: 'e600', shield: 0.45, weakenedShield: 0.08 },
-        { atHpPct: 0.33, name: 'The Last Good Day', line: 'If it ends, where will I live?', skills: ['chimes', 'swallow', 'bite'], era: 'e1000', shield: 0.4, weakenedShield: 0.05 },
+        { atHpPct: 1, name: 'Endless Night', line: 'Just one more minute.', skills: ['bite', 'night'], era: 'e2300', shield: 0.46, weakenedShield: 0.22 },
+        { atHpPct: 0.68, name: 'First Hunger', line: 'You grew a bridge. I ate the years it took.', skills: ['yesterday', 'roots', 'bite'], era: 'e600', shield: 0.42, weakenedShield: 0.18 },
+        { atHpPct: 0.33, name: 'The Last Good Day', line: 'If it ends, where will I live?', skills: ['chimes', 'swallow', 'bite'], era: 'e1000', shield: 0.38, weakenedShield: 0.14 },
       ]),
     weakenFlag: 'windmillFixed',
   },

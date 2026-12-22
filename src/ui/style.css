@@ -286,6 +286,9 @@ input[type='range'] {
   padding: var(--t) var(--r) var(--b) var(--l);
   background: #080a22b5;
 }
+.still .panel {
+  animation: none;
+}
 @keyframes arrive {
   from {
     opacity: 0;

@@ -40,6 +40,12 @@ import { distance, Floor, keyAt, landings, matches, nextSeed, pit, resolveMap, t
 import { facingOf, screenDirToWorld } from './iso';
 import { createNewGame, DEFAULT_SETTINGS, stats } from './save';
 
+type Spot = readonly [number, number];
+/** Where the others stand after a warp or era shift, best first. */
+const PARTY_SPOTS: readonly (readonly ['pip' | 'lyra', readonly Spot[]])[] = [
+  ['pip', [[-0.8, 0.15], [-0.6, 0.6], [0.15, -0.8], [0, 0.8]]],
+  ['lyra', [[0.15, -0.8], [0.6, -0.6], [0.8, 0], [0, 0.8], [-0.6, -0.6]]],
+];
 type TrailPoint = Omit<Follower, 'heroId'> & { at: number };
 export class WorldSim implements IWorldSim {
   readonly body: PlayerBody;
@@ -54,6 +60,7 @@ export class WorldSim implements IWorldSim {
   private grace = 0;
   private stride = 0;
   private trail: TrailPoint[] = [];
+  private trailMs = 0;
   private patrol = new Map<string, number>();
   private entered = new Set<string>();
   private landingCache = new WeakMap<MapDef, Map<string, { floor: Floor; safe: Set<number> }>>();
@@ -132,10 +139,29 @@ export class WorldSim implements IWorldSim {
     b.moving = false;
     b.vel = { x: 0, y: 0, z: 0 };
     this.buffer = this.coyote = 0;
-    this.trail = [];
+    // Gather the party around the leader, then lay a trail through them so they fall in line.
+    const taken: Vec3[] = [];
     this.followers.length = 0;
-    for (const heroId of ['pip', 'lyra'] as const)
-      this.followers.push({ heroId, pos: { ...q }, groundZ: q.z, facing: b.facing, moving: false });
+    for (const [heroId, spots] of PARTY_SPOTS) {
+      const spot = spots
+        .map(([dx, dy]) => this.floor.stand({ x: q.x + dx, y: q.y + dy }))
+        .find((p) => p && Math.abs(p.z - q.z) <= STEP_UP && taken.every((o) => distance(o, p) > 0.6));
+      const pos = { ...(spot ?? q) };
+      taken.push(pos);
+      this.followers.push({ heroId, pos, groundZ: pos.z, facing: b.facing, moving: false });
+    }
+    this.trailMs = 430;
+    this.trail = [];
+    const path = [taken[1]!, taken[0]!, q];
+    for (let at = 0; at <= 430; at += 43) {
+      const leg = at < 215 ? 0 : 1,
+        k = at / 215 - leg,
+        from = path[leg]!,
+        to = path[leg + 1]!;
+      const pos = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, z: 0 };
+      pos.z = this.groundZ(pos.x, pos.y);
+      this.trail.push({ at, pos, groundZ: pos.z, moving: true, facing: b.facing });
+    }
   }
   shiftEra(to: EraId) {
     if (this.dialogue) return false;
@@ -269,12 +295,20 @@ export class WorldSim implements IWorldSim {
         this.events.push({ type: 'spring', pos: { ...p } });
       }
     }
-    const at = this.state.playMs;
+    // The trail grows with distance walked, not time, so the party keeps its spacing at rest.
+    // Anyone caught over water still finishes the path to solid ground.
+    const stranded = this.followers.some((f) => pit(this.tileAt(f.pos.x, f.pos.y)!));
+    const travelling = stranded || d > WALK_SPEED * dt * 0.2;
+    this.trailMs += stranded ? ms : Math.min(ms, (d / WALK_SPEED) * 1000);
+    const at = this.trailMs;
     this.trail.push({ at, pos: { ...p }, groundZ: b.groundZ, moving: b.moving, facing: b.facing });
     while (this.trail.length > 1 && this.trail[1]!.at <= at - 430) this.trail.shift();
     this.followers.forEach((f, i) => {
       const sample = this.trail.findLast((s) => s.at <= at - 215 * (i + 1));
-      if (sample) Object.assign(f, { ...sample, pos: { ...sample.pos } });
+      if (!sample) return;
+      // Caught mid-jump when the leader stopped: drop straight down.
+      if (!travelling) sample.pos.z = Math.max(sample.groundZ, sample.pos.z - 9 * dt);
+      Object.assign(f, { ...sample, pos: { ...sample.pos }, moving: sample.moving && travelling });
     });
   }
   private moveActors(ms: number) {
@@ -663,9 +697,9 @@ export class WorldSim implements IWorldSim {
         stats: this.heroStats(heroId),
         perks,
         techs: this.learnedTechs(heroId),
-        // Pip flanks a boss from the side: straight behind one, the sprite would hide him.
+        // Pip flanks from the side: straight behind a tall foe, the sprite would hide him.
         pos:
-          enc.boss && heroId === 'pip'
+          heroId === 'pip'
             ? put(1.4, -4.7)
             : put(Math.cos(angle) * 3.9 + 0.55, Math.sin(angle) * 3.9 - 0.55),
       };

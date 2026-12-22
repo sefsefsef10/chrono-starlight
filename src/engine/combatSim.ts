@@ -51,7 +51,7 @@ const dummy: EnemySkill = {
   weight: 1,
 };
 type Snapshot = { state: BattleState; gap: number; attempts: number; roundProgress: number };
-type Move = Exclude<BattleCommand, { type: 'rewind' }>;
+type Move = Exclude<BattleCommand, { type: 'rewind' | 'wait' }>;
 const base = (uid: string, pos: Vec3) => ({
   uid,
   pos: { ...pos },
@@ -130,6 +130,7 @@ export class CombatSim implements ICombatSim {
       combatants: [...heroes, ...foes],
       activeUid: null,
       ready: [],
+      holding: false,
       action: null,
       starEcho: Math.min(
         MAX_STAR_ECHO,
@@ -268,6 +269,7 @@ export class CombatSim implements ICombatSim {
       if (c.atb === ATB_MAX && c.heroId && !s.ready.includes(c.uid)) {
         if (!this.turnStart(c)) continue;
         s.ready.push(c.uid);
+        s.holding = false;
         this.events.push({ type: 'ready', uid: c.uid });
       }
     }
@@ -291,7 +293,7 @@ export class CombatSim implements ICombatSim {
       this.checkEnd();
       return;
     }
-    if (s.ready.length && s.phase !== 'command') {
+    if (s.ready.length && !s.holding && s.phase !== 'command') {
       s.activeUid = s.ready[0]!;
       s.phase = 'command';
       s.canRewind = !!this.previous && s.rewindCharges > 0;
@@ -340,7 +342,7 @@ export class CombatSim implements ICombatSim {
       const h = this.state.combatants.find((u) => u.heroId === id);
       if (!h || h.ko) return 'Partner down';
       if (!this.setup.heroes.find((u) => u.heroId === id)?.techs.includes(t.id)) return 'Not learned';
-      if (h.atb < ATB_MAX) return h.name + ' needs full ATB';
+      if (h.atb < ATB_MAX) return h.name + ' is not ready. Try Chrono, then Wait.';
       if (h.mp < this.cost(t)) return h.name + ' needs MP';
     }
     return null;
@@ -376,6 +378,8 @@ export class CombatSim implements ICombatSim {
     if (cmd.type === 'flee')
       return this.setup.training || (this.setup.canFlee && !this.setup.boss) ? null : 'Cannot flee';
     if (cmd.type === 'defend') return null;
+    if (cmd.type === 'wait')
+      return this.live('hero').some((h) => h.atb < ATB_MAX) ? null : 'Everyone is ready';
     if (cmd.type === 'eraShift')
       return ERA_ORDER.includes(cmd.era) && s.starEcho >= ERA_SHIFT_ECHO_COST ? null : 'Need 3 Star Echoes';
     const { use, target, selected, friendly, kind } = this.targets(cmd, c);
@@ -439,6 +443,15 @@ export class CombatSim implements ICombatSim {
       this.roundProgress = snap.roundProgress;
       this.remainder = 0;
       this.events = [{ type: 'rewind' }];
+      return true;
+    }
+    if (cmd.type === 'wait') {
+      // Nothing was spent. Rewind should return to the lined-up party, so snapshot afresh next time.
+      this.current = undefined;
+      s.holding = true;
+      s.phase = 'ticking';
+      s.activeUid = null;
+      s.canRewind = false;
       return true;
     }
     const c = this.unit(s.activeUid!),
@@ -679,6 +692,7 @@ export class CombatSim implements ICombatSim {
       c.anim = c.ko ? 'ko' : 'idle';
       c.animMs = 0;
     }
+    s.holding = false;
     if (a.kind === 'foeSkill') this.gap = 490;
     else if (a.kind !== 'eraShift') {
       // A round is one paid ATB bar per surviving hero. Team techs spend several.

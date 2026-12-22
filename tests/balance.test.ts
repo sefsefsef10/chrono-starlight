@@ -10,6 +10,7 @@ import {
 } from '../src/engine';
 import { HERO_IDS, type BattleCommand, type BattleSetup, type TechId } from '../src/types';
 import { until } from './fixtures';
+import { GEARED } from './players';
 
 function setup(id: string, level: number) {
   const state = createNewGame(C);
@@ -18,7 +19,11 @@ function setup(id: string, level: number) {
     .find((m) => m.entities.some((e) => e.type === 'foe' && e.encounterId === id));
   if (m) Object.assign(state, { zone: m.zone, era: m.era, pos: { ...m.spawn, z: 0 } });
   state.flags = { windmillFixed: true, sunSeedPlanted: true };
-  for (const h of HERO_IDS) state.heroes[h].level = level;
+  for (const h of HERO_IDS) {
+    state.heroes[h].level = level;
+    // Late bosses assume the gear that shops and chests offer by then.
+    if (level >= 9) Object.assign(state.heroes[h].equip, GEARED[h]);
+  }
   const w = new WorldSim(C, state);
   w.rest();
   return w.encounterSetup(id, { center: m?.entities.find((e) => e.type === 'foe' && e.encounterId === id) });

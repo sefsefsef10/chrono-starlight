@@ -107,6 +107,7 @@ export class Game {
   private target?: Vec2;
   private jump = false;
   private interact = false;
+  private painted?: Screen;
   private stick = { x: 0, y: 0 };
   private pointer?: number;
   private typed = 0;
@@ -286,7 +287,7 @@ export class Game {
         world: this.world,
         combat: this.combat,
         preview: this.fight?.preview ?? null,
-        targetUid: target?.targetUid ?? null,
+        targetUid: this.combat?.state.phase === 'command' ? (target?.targetUid ?? null) : null,
         topInset: this.topInset,
         bottomInset: this.bottomInset,
         reducedMotion: this.reduced.matches,
@@ -329,6 +330,7 @@ export class Game {
     for (const e of events) {
       switch (e.type) {
         case 'battle':
+          if (e.setup.boss) this.autosave();
           this.battle(e.setup);
           break;
         case 'shop':
@@ -366,6 +368,7 @@ export class Game {
           break;
         case 'zoneChange':
         case 'eraShift':
+          if (e.type === 'zoneChange') this.autosave();
           this.target = undefined;
           this.audio.playTrack(this.world!.state.era);
           refresh = true;
@@ -406,7 +409,8 @@ export class Game {
     this.go('battle');
   }
   finishBattle() {
-    const r = this.combat!.result()!;
+    const r = this.combat!.result()!,
+      boss = this.combat!.setup.boss;
     this.fight = null;
     this.renderer.reset();
     if (this.rush >= 0) {
@@ -417,6 +421,8 @@ export class Game {
       return;
     }
     if (r.outcome === 'defeat') this.world!.recoverAtBench();
+    // Kronovore's fall rolls straight into the ending; the save stays just before him.
+    else if (boss && !this.world!.state.flags.kronovoreDefeated) this.autosave();
     this.go(this.world!.dialogue ? 'dialogue' : 'explore');
   }
   private startRush(index = 0, carry: BattleResult | null = null) {
@@ -434,6 +440,10 @@ export class Game {
     const ok = storage.getItem(SAVE_KEY) === JSON.stringify(state);
     this.audio.sfx(ok ? 'save' : 'uiDeny');
     return ok;
+  }
+  /** Quiet checkpoint on entering a zone, before a boss and after one. */
+  private autosave() {
+    if (this.world && this.rush < 0) saveGame(storage, this.world.state);
   }
   load() {
     const s = loadGame(storage, C);
@@ -471,7 +481,9 @@ export class Game {
   }
   paint(id?: string) {
     this.ui.replaceChildren();
-    this.ui.className = 'ui ' + this.screen + '-screen';
+    // Redrawing the same screen must not replay its entrance.
+    this.ui.className = 'ui ' + this.screen + '-screen' + (this.painted === this.screen ? ' still' : '');
+    this.painted = this.screen;
     switch (this.screen) {
       case 'title':
         this.logo();
@@ -532,7 +544,7 @@ export class Game {
         'New Journey',
         () =>
           has
-            ? this.ask('Begin a new journey?', 'Your current save stays intact until you save again.', journey)
+            ? this.ask('Begin a new journey?', 'The new journey replaces your save at the next checkpoint.', journey)
             : journey(),
         'title-new',
       ),
@@ -649,12 +661,12 @@ export class Game {
     b.hidden = !hint;
     if (!hint) return;
     if (this.first('talk')) this.notify(this.touch ? 'Tap a prompt to interact' : 'Enter or F to interact');
-    const text = (this.touch ? '' : 'F · ') + hint.verb + ' ' + hint.name;
+    const text = (this.touch ? '' : 'F · ') + (hint.verb === 'Talk' ? 'Talk to' : hint.verb) + ' ' + hint.name;
     if (b.textContent !== text) b.textContent = text;
     const p = this.renderer.project(hint.pos);
     b.style.left = Math.max(8, Math.min(innerWidth - b.offsetWidth - 8, p.x - b.offsetWidth / 2)) + 'px';
     b.style.top =
-      Math.max(this.topInset + 3, Math.min(innerHeight - this.bottomInset - b.offsetHeight - 3, p.y - 122)) + 'px';
+      Math.max(this.topInset + 3, Math.min(innerHeight - this.bottomInset - b.offsetHeight - 3, p.y - 148)) + 'px';
   }
   private shift(dir: number) {
     this.toEra(ERA_ORDER[(ERA_ORDER.indexOf(this.world!.state.era) + 3 + dir) % 3]!);

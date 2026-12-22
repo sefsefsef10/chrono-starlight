@@ -1,9 +1,10 @@
 import type { BossId, Effect, EncounterDef, FoeId } from '../types';
 
+// Screen x follows dx - dy, so every slot gets its own column and no foe stands on another's face.
 function pack(id: string, first: FoeId, second?: FoeId, third?: FoeId): EncounterDef {
-  const foes = [{ foe: first, dx: 1.1, dy: -1.1 }];
-  if (second) foes.push({ foe: second, dx: 2.6, dy: 0.25 });
-  if (third) foes.push({ foe: third, dx: -0.3, dy: -2.65 });
+  const foes = [{ foe: first, ...(second ? { dx: -0.4, dy: -0.4 } : { dx: 1.1, dy: -1.1 }) }];
+  if (second) foes.push({ foe: second, dx: 2.5, dy: 0.1 });
+  if (third) foes.push({ foe: third, dx: -0.4, dy: -3.2 });
   return { id, foes, boss: false, canFlee: true, onWin: [] };
 }
 function boss(id: BossId, winDialogue?: string, ...effects: Effect[]): EncounterDef {

@@ -120,6 +120,42 @@ async function attack(page) {
   return pressOnBeat(page, ['hit', 'bounce', 'triple', 'charge'], 5000);
 }
 
+// The command wheel must not hide a boss or the hero who is choosing.
+async function wheelAudit(page, label) {
+  const bad = [];
+  const seen = new Set();
+  await page.evaluate(() => {
+    const s = window.__CHRONO__.combat.state;
+    for (const h of s.combatants) {
+      if (h.side !== 'hero' || h.ko) continue;
+      h.atb = 100;
+      if (!s.ready.includes(h.uid)) s.ready.push(h.uid);
+    }
+  });
+  for (let i = 0; i < 3; i += 1) {
+    await page.click(id('cycle'));
+    await page.waitForTimeout(250);
+    const hit = await page.evaluate(() => {
+      const c = window.__CHRONO__;
+      const s = c.combat.state;
+      const k = innerHeight < 530 ? 0.75 : 1;
+      const boxes = [...document.querySelectorAll('.wheel .cmd')].map((e) => e.getBoundingClientRect());
+      const who = s.combatants.filter((x) => x.uid === s.activeUid || (x.foeId && c.content.foes[x.foeId].boss));
+      const hidden = who.filter((x) => {
+        const p = c.game.renderer.project(x.pos);
+        const [w, h] = x.foeId ? [90 * k, 190 * k] : [22 * k, 64 * k];
+        return boxes.some((r) => r.right > p.x - w && r.left < p.x + w && r.bottom > p.y - h && r.top < p.y);
+      });
+      const active = s.combatants.find((x) => x.uid === s.activeUid)?.name;
+      return { active, wheels: boxes.length, hidden: hidden.map((x) => x.name) };
+    });
+    seen.add(hit.active);
+    if (hit.wheels !== 4 || hit.hidden.length) bad.push(JSON.stringify(hit));
+    await shot(page, `35-wheel-${label}-${hit.active?.toLowerCase()}`);
+  }
+  check(`${label}: wheel hides neither boss nor active hero (all three heroes)`, seen.size === 3 && !bad.length, bad.join(' '));
+}
+
 async function layoutAudit(page, label) {
   const bad = await page.evaluate(() => {
     const out = [];
@@ -342,7 +378,7 @@ async function desktop(browser, url) {
   }
   c = await combat(page);
   check('perfect parry scores', (c?.stats.parries ?? 0) > 0, JSON.stringify(c?.stats));
-  await shot(page, '20-battle-parry');
+  await shot(page, '20-battle-after-parry');
 
   if ((await untilCommand(page)) === 'command') {
     c = await combat(page);
@@ -427,7 +463,56 @@ async function desktop(browser, url) {
     await untilCommand(page);
     await page.waitForTimeout(500);
     await shot(page, `31-boss-${boss}`);
+    await wheelAudit(page, boss);
   }
+
+  for (const pack of ['topiary', 'hill', 'eclipse', 'kennel']) {
+    await page.evaluate((p) => {
+      const c = window.__CHRONO__;
+      c.teleport('terrace', 'e1000', 15.5, 24.5);
+      c.startEncounter(p);
+    }, pack);
+    await untilCommand(page);
+    await page.click(id('cmd-attack'));
+    await page.waitForTimeout(500);
+    await shot(page, `32-pack-${pack}`);
+  }
+
+  // Active mode: a foe may cut in, but the open menu comes back
+  await page.evaluate(() => {
+    const c = window.__CHRONO__;
+    const setup = c.world.encounterSetup('cinderhorn');
+    c.game.battle({ ...setup, options: { ...setup.options, atbMode: 'active' } });
+  });
+  await untilCommand(page);
+  await page.click(id('cmd-tech'));
+  const kept = await page
+    .waitForFunction(() => {
+      const s = window.__CHRONO__.combat.state;
+      window.__cut ||= s.action?.kind === 'foeSkill';
+      return window.__cut && s.phase === 'command' ? document.querySelectorAll('[data-tech]').length > 0 : false;
+    }, null, { timeout: 15000 })
+    .then(() => true, () => false);
+  check('Active mode keeps the open menu through a foe turn', kept);
+
+  // Short landscape window
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(() => window.__CHRONO__.startEncounter('hill'));
+  await untilCommand(page);
+  await page.waitForTimeout(500);
+  await shot(page, '33-landscape-battle');
+  await layoutAudit(page, 'landscape battle');
+  await wheelAudit(page, 'landscape');
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // At rest, the whole party stays in view
+  await page.evaluate(() => window.__CHRONO__.teleport('sunhearth', 'e1000', 15.5, 20.5));
+  await page.waitForTimeout(900);
+  await page.keyboard.down('ArrowDown');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('ArrowDown');
+  await page.waitForTimeout(700);
+  await shot(page, '34-party-at-rest');
 
   const fps = await page.evaluate(
     () => new Promise((res) => {
@@ -503,9 +588,20 @@ async function mobile(browser, url) {
   await shot(page, 'm08-battle-tech');
   await layoutAudit(page, 'mobile tech list');
 
+  // Packs: every foe readable, the arrow on its own target
+  for (const pack of ['topiary', 'hill']) {
+    await page.evaluate((p) => window.__CHRONO__.startEncounter(p), pack);
+    await untilCommand(page);
+    await page.tap(id('cmd-attack'));
+    await page.waitForTimeout(500);
+    await shot(page, `m08-pack-${pack}`);
+  }
+
   await page.reload();
   await page.waitForSelector(id('title-new'));
+  check('zone checkpoint offers Continue', await page.locator(id('title-continue')).isEnabled());
   await page.tap(id('title-new'));
+  await page.tap(id('confirm'));
   await page.waitForTimeout(400);
   await page.waitForFunction(() => !!window.__CHRONO__?.world);
   for (let i = 0; i < 40 && (await world(page, (w) => !!w.dialogue)); i += 1) {

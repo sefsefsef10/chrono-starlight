@@ -95,6 +95,8 @@ export interface BattleState {
   activeUid: string | null;
   /** Heroes with full ATB, in order; the first is active. */
   ready: string[];
+  /** True while the ready heroes hold back (`wait`). */
+  holding: boolean;
   action: ActiveAction | null;
   starEcho: number;
   rewindCharges: number;
@@ -116,6 +118,8 @@ export type BattleCommand =
   | { type: 'eraShift'; era: EraId }
   | { type: 'rewind' }
   | { type: 'defend' }
+  /** Keep this hero's turn and let time run until a partner is ready or a foe has acted. */
+  | { type: 'wait' }
   | { type: 'flee' };
 
 export interface AreaPreview {

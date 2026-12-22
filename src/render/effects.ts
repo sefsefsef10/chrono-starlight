@@ -103,7 +103,11 @@ export function battleHud(c: Ctx, f: RenderFrame, r: IRenderer, s: number, t: nu
   const sim = f.combat!,
     p = sim.prompt();
   c.save();
-  for (const u of sim.state.combatants) {
+  // The aimed-at foe is drawn last, so its bar and arrow are never under a neighbour's.
+  const order = [...sim.state.combatants].sort(
+    (a, b) => Number(a.uid === f.targetUid) - Number(b.uid === f.targetUid),
+  );
+  for (const u of order) {
     if (u.ko) continue;
     const q = r.project(u.pos),
       big = ['aethelgard', 'kronovore', 'cinderhorn'].includes(u.foeId ?? '');

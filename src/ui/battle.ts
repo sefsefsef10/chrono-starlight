@@ -8,6 +8,7 @@ import {
   type Combatant,
   type ICombatSim,
   type LevelUp,
+  type StatusId,
   type TechId,
   type TimingPrompt,
 } from '../types';
@@ -18,6 +19,10 @@ function write(node: HTMLElement, text: string) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+const STATUS_NAMES: Record<StatusId, string> = {
+  slow: 'Slow', haste: 'Haste', burn: 'Burn', stun: 'Stunned', guardUp: 'Guard up', guardDown: 'Guard down',
+  atkUp: 'Attack up', regen: 'Regen',
+};
 type Page = 'wheel' | 'tech' | 'item' | 'chrono' | 'era' | 'target';
 type Aim = Extract<BattleCommand, { type: 'attack' | 'tech' | 'item' }>;
 const timingText = (p: TimingPrompt) => {
@@ -93,7 +98,7 @@ export class BattleView {
         write(hp, 'HP ' + h.hp);
         write(mp, 'MP ' + h.mp);
         write(gauge, h.atb >= 100 ? 'Ready' : 'ATB ' + Math.floor(h.atb));
-        write(status, h.ko ? 'Fallen' : h.statuses.map((v) => v.id + ' ' + v.turns).join(' · '));
+        write(status, h.ko ? 'Fallen' : h.statuses.map((v) => STATUS_NAMES[v.id] + ' ' + v.turns).join(' · '));
         fill(life, h.hp, h.stats.maxHp);
         fill(mana, h.mp, h.stats.maxMp);
         fill(atb, h.atb, 100);
@@ -181,11 +186,15 @@ export class BattleView {
         p.kind === 'charge' ? p.max : 600,
       );
     } else if (s.phase !== 'action') this.lesson = '';
-    if (s.phase !== 'command' || s.activeUid !== this.active) {
-      this.page = 'wheel';
-      this.target = null;
+    // In Active mode a foe may cut in while a menu is open: the same hero gets the same menu back.
+    if (s.phase === 'command') {
+      if (s.activeUid !== this.active) {
+        this.page = 'wheel';
+        this.target = null;
+      }
+      this.active = s.activeUid;
+      if (this.target && this.signature === '') this.retarget();
     }
-    this.active = s.activeUid;
     const sig =
       s.phase === 'command' ? [this.page, s.activeUid, s.ready.join(), this.target?.targetUid].join('/') : '';
     if (sig !== this.signature) {
@@ -201,7 +210,7 @@ export class BattleView {
     const rect = this.choice.parentElement!.getBoundingClientRect();
     const w = this.choice.offsetWidth,
       h = this.choice.offsetHeight;
-    if (rect.width >= 900 && innerHeight >= 530) {
+    if (rect.width >= 900 || (innerHeight < 530 && rect.width >= 600)) {
       // Prefer the side nearest the caster, then avoid occluding other units.
       const points = this.sim.state.combatants
         .filter((c) => !c.ko)
@@ -209,6 +218,7 @@ export class BattleView {
           ...this.g.renderer.project(c.pos),
           boss: c.foeId && C.foes[c.foeId].boss,
         }));
+      const k = innerHeight < 530 ? 0.75 : 1; // Short screens draw smaller sprites.
       const choices = [
         [x - w - 77, y - h * 0.65],
         [x + 64, y - h * 0.65],
@@ -216,15 +226,18 @@ export class BattleView {
         [x - w / 2, y + 36],
         [rect.left, y - h * 0.65],
         [rect.right - w - 28, y - h * 0.65],
+        [rect.right - w - 28, y + 36],
+        [rect.right - w - 28, rect.bottom - h - 8],
+        [rect.left, rect.bottom - h - 8],
       ].map(([a, b], i) => {
         const left = Math.max(rect.left, Math.min(rect.right - w - 28, a!));
         const top = Math.max(this.g.topInset + 4, Math.min(rect.bottom - h - 8, b!));
         const hits = points.filter(
           (p) =>
-            p.x + (p.boss ? 92 : 45) > left &&
-            p.x - (p.boss ? 92 : 45) < left + w + 22 &&
+            p.x + k * (p.boss ? 116 : 45) > left &&
+            p.x - k * (p.boss ? 116 : 45) < left + w + 22 &&
             p.y + 10 > top &&
-            p.y - (p.boss ? 220 : 104) < top + h,
+            p.y - k * (p.boss ? 220 : 104) < top + h,
         );
         return { left, top, score: hits.length * 1000 + i + Math.hypot(left - a!, top - b!) / 55 };
       });
@@ -270,14 +283,21 @@ export class BattleView {
       this.update([]);
     } else this.g.notify(this.sim.whyNot(cmd) ?? 'Unavailable');
   }
-  private aim(cmd: Aim) {
-    const item = cmd.type === 'item' ? C.items[cmd.itemId] : null;
-    const tech = cmd.type === 'tech' ? C.techs[cmd.techId] : null;
-    const kind = tech?.target ?? item?.use?.target;
+  /** Drop targets that fell while the menu was hidden. */
+  private retarget() {
+    const cmd = this.target!;
+    this.targets = this.candidates(cmd);
+    if (!this.targets.length) this.back();
+    else if (!this.targets.some((t) => t.uid === cmd.targetUid)) cmd.targetUid = this.targets[0]!.uid;
+  }
+  private candidates(cmd: Aim) {
+    const use = cmd.type === 'item' ? C.items[cmd.itemId]?.use : undefined;
+    const kind = cmd.type === 'tech' ? C.techs[cmd.techId].target : use?.target;
     const friendly = kind === 'allAllies' || kind === 'ally';
-    this.targets = this.sim.state.combatants.filter(
-      (t) => (t.side === 'hero') === friendly && t.ko === !!item?.use?.revive,
-    );
+    return this.sim.state.combatants.filter((t) => (t.side === 'hero') === friendly && t.ko === !!use?.revive);
+  }
+  private aim(cmd: Aim) {
+    this.targets = this.candidates(cmd);
     if (!this.targets.length) {
       this.g.notify('No valid targets');
       return;
@@ -395,6 +415,7 @@ export class BattleView {
         option('Era-Shift', ERA_SHIFT_ECHO_COST + ' Star Echoes', 'cmd-era', () => this.open('era'));
         for (const [type, title, desc] of [
           ['rewind', 'Rewind', 'Undo the last turn'],
+          ['wait', 'Wait', 'Let a partner catch up for a team tech'],
           ['defend', 'Defend', 'Brace for impact'],
           ['flee', 'Flee', 'Leave the battle'],
         ] as const) {

@@ -161,12 +161,13 @@ it('plants the seed through dialogue, unlocks the crossing, fits the gear and we
     const setup = w.drainEvents().find((e) => e.type === 'battle')!.setup;
     return new CombatSim(C, setup).state.combatants.at(-1)!.shield;
   };
-  expect(shield()).toBe(0.48);
+  expect(shield()).toBe(C.foes.kronovore.phases![0]!.shield);
   expect(w.tileAt(15, 20)?.kind).toBe('void');
   warp(w, 'sunhearth', 'e1000');
   talk(w, 'windmill');
   expect(w.state.flags.windmillFixed).toBe(true);
-  expect(shield()).toBe(0.1);
+  expect(shield()).toBe(C.foes.kronovore.phases![0]!.weakenedShield);
+  expect(C.foes.kronovore.phases!.every((p) => p.weakenedShield! < p.shield! / 2)).toBe(true);
   expect(w.tileAt(15, 20)?.kind).toBe('glass');
   warp(w, 'sunhearth', 'e2300');
   talk(w, 'pendulumSpring');

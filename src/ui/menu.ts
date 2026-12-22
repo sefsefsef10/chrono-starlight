@@ -1,6 +1,6 @@
 import { CONTENT as C } from '../data';
 import { loadGame } from '../engine';
-import { HERO_IDS, ERA_ORDER, type ItemDef, type EquipSlot, type HeroId, type StatKey } from '../types';
+import { HERO_IDS, ERA_ORDER, type ItemDef, type EquipSlot, type HeroId, type StatKey, type TimingKind } from '../types';
 import { box, button, el, gains, heading, icon, label, para, portrait, rows, span, statLabel } from './dom';
 import type { Game } from './game';
 
@@ -14,6 +14,15 @@ const tabs = {
   save: 'Save',
 };
 type Tab = keyof typeof tabs;
+// Bounce, charge and triple techs already explain their rhythm.
+const TIMING_WORDS: Record<TimingKind, string> = {
+  single: ' Press once.',
+  double: ' Press twice.',
+  triple: '',
+  bounce: '',
+  charge: '',
+  none: '',
+};
 const slots: EquipSlot[] = ['weapon', 'armor', 'relic'];
 export class Menu {
   tab: Tab = 'equip';
@@ -212,7 +221,7 @@ export class Menu {
         p.append(
           box(
             'entry',
-            rows(t.name + ' · ' + t.mpCost + ' MP', t.desc + ' · ' + t.timing + (combo ? ' · ' + partners : '')),
+            rows(t.name + ' · ' + t.mpCost + ' MP', t.desc + TIMING_WORDS[t.timing] + (combo ? ' · ' + partners : '')),
             span(ready ? t.element : 'Lv. ' + t.unlockLevel, ready ? 'mint' : 'gold'),
           ),
         );
@@ -388,7 +397,10 @@ export class Menu {
       const info = rows(i.name + ' ×' + (this.state.items[i.id] ?? 0), i.desc);
       if (i.equip) {
         if (i.equip.perkText && i.equip.perkText !== i.desc) info.append(span(i.equip.perkText, 'gold'));
-        for (const id of i.equip.heroes) info.append(box('row', span(C.heroes[id].name), this.diff(i, id)));
+        for (const id of i.equip.heroes) {
+          const change = this.diff(i, id);
+          if (change.childElementCount) info.append(box('row', span(C.heroes[id].name), change));
+        }
       }
       b.disabled = !sell && price > this.state.gold;
       b.append(icon(i.icon), info, span(price + ' G', 'gold'));
