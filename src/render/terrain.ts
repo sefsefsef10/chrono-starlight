@@ -78,6 +78,8 @@ export class Terrain {
   img: HTMLCanvasElement;
   walls: Column[] = [];
   water: { x: number; y: number }[] = [];
+  /** Glowing living bridges. */
+  lit: { x: number; y: number; color: string }[] = [];
   ox: number;
   oy = 200;
   constructor(public map: MapDef) {
@@ -116,7 +118,11 @@ export class Terrain {
           c.ellipse(x + this.ox, y + 16 + this.oy, 17 + seed, 7, 0, 0, Math.PI * 2);
           c.fill();
         }
-        if (t.kind === 'water') this.water.push({ x, y: y + 16 });
+        if (t.kind === 'canopy') this.lit.push({ x, y: y + 16, color: '#d8ff6b' });
+        if (t.kind === 'starbark') this.lit.push({ x, y: y + 16, color: '#6fe9ff' });
+        // Skip ripples on water hidden behind taller ground nearer the camera.
+        const hidden = [1, 2, 3, 4, 5].some((k) => (height(i + k, j + k) - t.z) * TILE_Z > k * 32 - 20);
+        if (t.kind === 'water' && !hidden) this.water.push({ x, y: y + 16 });
       }
   }
 }
@@ -263,6 +269,12 @@ export function column(
     }
     p.star(32, 16, 3, hue);
   }
+  if (kind === 'canopy' || kind === 'starbark')
+    for (let j = 0; j < 4; j++) {
+      const [x, y] = point();
+      if (kind === 'canopy') p.rect(x, y, 3, 2, j % 2 ? G : W);
+      else p.star(x, y, 2, ice[3]);
+    }
   if (kind === 'metal')
     for (const x of [8, 55]) {
       p.rect(x, 15, 3, 2, steel[0]);

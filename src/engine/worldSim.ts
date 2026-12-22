@@ -663,7 +663,11 @@ export class WorldSim implements IWorldSim {
         stats: this.heroStats(heroId),
         perks,
         techs: this.learnedTechs(heroId),
-        pos: put(Math.cos(angle) * 3.9 + 0.55, Math.sin(angle) * 3.9 - 0.55),
+        // Pip flanks a boss from the side: straight behind one, the sprite would hide him.
+        pos:
+          enc.boss && heroId === 'pip'
+            ? put(1.4, -4.7)
+            : put(Math.cos(angle) * 3.9 + 0.55, Math.sin(angle) * 3.9 - 0.55),
       };
     });
     s.rngSeed = nextSeed(s.rngSeed);

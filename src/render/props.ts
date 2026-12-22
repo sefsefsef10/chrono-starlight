@@ -116,8 +116,9 @@ function paint(id: string, era: EraId, f: number, on: boolean) {
     p.ball(x, y, b, b, gold);
     p.oval(x, y, b - 3, b - 3, ink[0]);
     for (let j = 0; j < 12; j++) p.rect(x + Math.sin(j * 0.524) * (b - 6), y + Math.cos(j * 0.524) * (b - 6), 2, 2, G);
-    p.line(x, y, x, y - b + 5, G, 2);
-    p.line(x, y, x + 6, y + 4, gold[3], 2);
+    // Stopped at 5:59.
+    p.line(x, y, x - 1, y - b + 5, G, 2);
+    p.line(x, y, x, y + Math.round(b * 0.5), gold[3], 2);
     p.ball(x, y, 2, 2, red);
   }
   function arch(x: number, y: number, b: number, h: number) {

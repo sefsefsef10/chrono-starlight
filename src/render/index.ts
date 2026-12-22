@@ -108,7 +108,10 @@ const lights: Record<string, number> = {
   relicShrine: 57,
   antenna: 52,
   seedSprout: 16,
+  canopyTrunk: 78,
+  starbarkTrunk: 78,
 };
+const warm = new Set(['lampPost', 'campfire', 'canopyTrunk']);
 export class GameRenderer implements IRenderer {
   private c: Ctx;
   private w = 1;
@@ -263,6 +266,17 @@ export class GameRenderer implements IRenderer {
         c.fillStyle = '#eaffff';
         c.fillRect(x + 3 + offset, y - 4, 4, 1);
       }
+    }
+    for (const { x, y, color } of terrain.lit) {
+      if (!this.visible(x, y, 60)) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 0.0021 - y * 0.03);
+      c.globalAlpha = 0.32 + 0.24 * pulse;
+      glow(c, x, y, 46, color + '88');
+      c.globalAlpha = 0.35 + 0.6 * pulse;
+      c.fillStyle = '#fffbd0';
+      const lift = Math.round(((t * 0.012 + x * 0.7) % 26) + 2);
+      c.fillRect(x - 13 + (Math.abs(x * 7 + y) % 27), y - lift, 2, 2);
+      c.globalAlpha = 1;
     }
     this.collect();
     for (const e of this.entries) this.shadow(e);
@@ -459,7 +473,7 @@ export class GameRenderer implements IRenderer {
       c.ellipse(e.x + size * 0.58, e.base + 1, size * 1.15, size * 0.4, 0.22, 0, tau);
       c.fill();
       if (e.bright)
-        glow(c, e.x, e.base, size * 2.25, e.id === 'lampPost' || e.id === 'campfire' ? '#ffe88894' : '#52ffff6b');
+        glow(c, e.x, e.base, size * 2.25, warm.has(e.id) ? '#ffe88894' : '#52ffff6b');
     }
     c.fillStyle = '#17112c50';
     c.beginPath();
@@ -475,7 +489,7 @@ export class GameRenderer implements IRenderer {
         e.x,
         e.y - lights[e.id]!,
         34 + Math.sin(t * 0.004) * 2,
-        e.id === 'lampPost' || e.id === 'campfire' ? '#ffb73499' : '#47edff96',
+        warm.has(e.id) ? '#ffb73499' : '#47edff96',
       );
     if (e.actor && this.frame.combat && !this.frame.reducedMotion && e.pos.z > e.ground + 0.3) {
       c.globalAlpha = 0.22;

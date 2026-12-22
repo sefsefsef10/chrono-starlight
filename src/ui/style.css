@@ -122,8 +122,9 @@ button:disabled .gold {
     border-color: #ffdf89;
   }
 }
+/* transform, not translate: several buttons are centred with translate. */
 button:active:enabled {
-  translate: 0 2px;
+  transform: translateY(2px);
 }
 :focus {
   outline: none;

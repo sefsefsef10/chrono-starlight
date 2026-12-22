@@ -282,6 +282,17 @@ async function desktop(browser, url) {
     return p && p.msToBeat < 260;
   }, null, { polling: 'raf', timeout: 8000 }).catch(() => {});
   await shot(page, '16-battle-timing-ring');
+  // Hold the on-screen button down: the pressed state must not move it off its spot.
+  const spot = () => page.locator(id('timing-button')).boundingBox();
+  const rest = await spot();
+  if (rest) {
+    await page.mouse.move(rest.x + rest.width / 2, rest.y + rest.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(60);
+    const held = await spot();
+    check('timing button stays put while pressed', !!held && Math.abs(held.x - rest.x) < 4 && Math.abs(held.y - rest.y) < 6);
+    await page.mouse.up();
+  } else check('timing button is on screen', false);
   await untilCommand(page);
 
   // Timed hits until one grades
@@ -388,6 +399,35 @@ async function desktop(browser, url) {
   await page.waitForTimeout(700);
   const loaded = await world(page, (w) => ({ zone: w.state.zone, era: w.state.era, level: w.state.heroes.vesper.level, gold: w.state.gold }));
   check('save survives a reload', JSON.stringify(saved) === JSON.stringify(loaded), JSON.stringify([saved, loaded]));
+
+  // Landmarks after the cross-era puzzles are solved
+  await page.evaluate(() => {
+    for (const f of ['sunSeedObtained', 'sunSeedPlanted', 'windmillFixed']) window.__CHRONO__.setFlag(f, true);
+  });
+  for (const [zone, era, x, y, name] of [
+    ['sunhearth', 'e1000', 7.5, 9.5, 'windmill'], ['terrace', 'e600', 14.5, 20.5, 'seedling'], ['terrace', 'e1000', 15.5, 18.5, 'canopy-bridge'],
+    ['terrace', 'e1000', 15.5, 9.5, 'cinderhorn'], ['terrace', 'e2300', 15.5, 18.5, 'starbark-bridge'], ['terrace', 'e2300', 27.5, 7.5, 'relic-shrine'],
+    ['spire', 'e600', 15.5, 9.5, 'rune-falls'], ['spire', 'e600', 6.5, 7.5, 'aethelgard'], ['spire', 'e2300', 15.5, 20.5, 'causeway'],
+    ['spire', 'e2300', 22.5, 9.5, 'sanctum'],
+  ]) {
+    await page.evaluate(([z, e, px, py]) => window.__CHRONO__.teleport(z, e, px, py), [zone, era, x, y]);
+    await page.waitForTimeout(1300);
+    await clearDialogue(page);
+    await shot(page, `30-${name}`);
+  }
+  for (const boss of ['cinderhorn', 'aethelgard', 'kronovore']) {
+    await page.evaluate((b) => {
+      const c = window.__CHRONO__;
+      const m = Object.values(c.content.maps).flatMap((z) => Object.values(z)).find((q) => q.entities.some((e) => e.id === b));
+      const e = m.entities.find((q) => q.id === b);
+      c.teleport(m.zone, m.era, e.x, e.y + 2);
+      c.startEncounter(b);
+    }, boss);
+    await page.waitForFunction(() => !!window.__CHRONO__.combat);
+    await untilCommand(page);
+    await page.waitForTimeout(500);
+    await shot(page, `31-boss-${boss}`);
+  }
 
   const fps = await page.evaluate(
     () => new Promise((res) => {
