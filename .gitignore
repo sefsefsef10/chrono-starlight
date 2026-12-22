@@ -2,3 +2,5 @@ node_modules/
 dist/
 .verify-artifacts/
 *.log
+*.tsbuildinfo
+.pnpm-store/
