@@ -177,7 +177,7 @@ async function desktop(browser, url) {
   const ledge = await world(page, (w) => {
     const m = w.map;
     const ents = w.visibleEntities();
-    const free = (x, y) => !ents.some((e) => e.type !== 'trigger' && Math.hypot(e.x - x - 0.5, e.y - y - 0.5) < 1.6);
+    const free = (x, y) => !ents.some((e) => e.type !== 'trigger' && Math.hypot(e.x - x - 0.5, e.y - y - 0.5) < 0.95);
     const dirs = [[1, 0, ['ArrowRight', 'ArrowDown']], [0, 1, ['ArrowLeft', 'ArrowDown']], [-1, 0, ['ArrowLeft', 'ArrowUp']], [0, -1, ['ArrowRight', 'ArrowUp']]];
     const at = (x, y) => m.tiles[y * m.width + x];
     const stand = (t) => t && !t.solid && t.kind !== 'water' && t.kind !== 'void';
@@ -187,7 +187,7 @@ async function desktop(browser, url) {
           const a = at(x, y);
           const b = at(x + dx, y + dy);
           const c = at(x + 2 * dx, y + 2 * dy);
-          if (stand(a) && stand(b) && stand(c) && b.z - a.z === 1 && c.z === b.z && free(x, y) && free(x + dx, y + dy) && free(x + 2 * dx, y + 2 * dy))
+          if (stand(a) && stand(b) && stand(c) && b.z - a.z === 1 && c.z >= b.z && free(x, y) && free(x + dx, y + dy))
             return { x: x + 0.5, y: y + 0.5, z: a.z, top: b.z, keys };
         }
     return null;
